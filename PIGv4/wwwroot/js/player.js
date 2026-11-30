@@ -12,6 +12,9 @@ var pigPlayer = {
     _wakeLock: null,
     _wakeLockEnabled: false,
     _seeking: false,
+    _lastPosUpdate: 0,
+    _artObjectUrl: null,
+    _mediaArtwork: null,
 
     init() {
         this.audio = document.getElementById('audioElement');
@@ -20,6 +23,9 @@ var pigPlayer = {
         this.audio.addEventListener('ended', () => this.next());
         this.audio.addEventListener('play', () => this.updateButtons(true));
         this.audio.addEventListener('pause', () => this.updateButtons(false));
+        ['loadedmetadata', 'seeked', 'play', 'pause', 'ratechange'].forEach(ev => {
+            this.audio.addEventListener(ev, () => this.updatePositionState());
+        });
         this.audio.addEventListener('error', () => this.handleAudioError());
         this.audio.addEventListener('playing', () => { this._audioRetries = 0; });
         this.loadFilters();
@@ -267,6 +273,7 @@ var pigPlayer = {
         clearTimeout(this._artPollTimer);
         this.setHomeArtVisible(false);
         this.setArtSearching(false);
+        this._mediaArtwork = this.fallbackArtwork();
 
         // Show loading state in home info
         this.setHomeInfo('homeTitle', 'Loading...');
@@ -387,6 +394,10 @@ var pigPlayer = {
         this.audio.currentTime = 0;
         this.updateButtons(false);
         this.releaseWakeLock();
+        if ('mediaSession' in navigator) {
+            navigator.mediaSession.playbackState = 'none';
+            try { if (navigator.mediaSession.setPositionState) navigator.mediaSession.setPositionState(); } catch (e) { }
+        }
     },
 
     next() {
@@ -449,12 +460,18 @@ var pigPlayer = {
         }
         if (elapsed) elapsed.textContent = this.formatTime(this.audio.currentTime);
         if (duration) duration.textContent = this.formatTime(this.audio.duration);
+        var now = Date.now();
+        if (now - this._lastPosUpdate >= 1000) {
+            this._lastPosUpdate = now;
+            this.updatePositionState();
+        }
     },
 
     updateButtons(playing) {
         const icon = playing ? 'bi-pause-fill' : 'bi-play-fill';
         var hBtn = document.getElementById('homePlayBtn');
         if (hBtn) hBtn.innerHTML = '<i class="bi ' + icon + '"></i>';
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
     },
 
     getCurrentId() {
@@ -666,18 +683,22 @@ var pigPlayer = {
                 try { searching = !!(await artResp.json()).searching; } catch (e) { }
                 this.setArtSearching(searching);
                 if (searching) this.pollAlbumArt(pieceId);
+                this.setMediaSessionArtwork(pieceId, null);
                 return;
             }
             this.setArtSearching(false);
             var online = false, artistPhoto = false;
             var contentType = artResp.headers.get('content-type') || '';
+            var artSource = null;
             if (contentType.indexOf('json') >= 0) {
                 var artData = await artResp.json();
                 artImg.src = artData.url;
                 online = true;
                 artistPhoto = !!artData.isArtistPhoto;
+                artSource = { url: artData.url };
             } else {
                 artImg.src = '/Player/AlbumArt?id=' + pieceId + '&t=' + Date.now();
+                try { artSource = { blob: await artResp.blob() }; } catch (e) { }
             }
             if (artistPhoto) artImg.alt = info.artist ? 'Photo of ' + info.artist : 'Artist photo';
             else artImg.alt = info.album ? 'Album art for ' + info.album : 'Album art';
@@ -685,7 +706,12 @@ var pigPlayer = {
             if (artBtn) artBtn.setAttribute('aria-label', 'Show full size ' + artImg.alt.charAt(0).toLowerCase() + artImg.alt.slice(1));
             this.setHomeArtVisible(true, online);
             artImg.onerror = () => { this.setHomeArtVisible(false); };
-        } catch(e) { this.setHomeArtVisible(false); this.setArtSearching(false); }
+            this.setMediaSessionArtwork(pieceId, artSource);
+        } catch(e) {
+            this.setHomeArtVisible(false);
+            this.setArtSearching(false);
+            this.setMediaSessionArtwork(pieceId, null);
+        }
     },
     pollAlbumArt(pieceId) {
         clearTimeout(this._artPollTimer);
@@ -703,6 +729,8 @@ var pigPlayer = {
         if (!pieceId) return;
         this.setHomeArtVisible(false);
         this.setArtSearching(true);
+        this._mediaArtwork = this.fallbackArtwork();
+        this.updateMediaSession(this._currentSong);
         try { await fetch('/Player/RejectAlbumArt?id=' + pieceId, { method: 'POST' }); }
         catch(e) { this.setArtSearching(false); return; }
         // Spinner stays up while the server looks for a replacement
@@ -798,30 +826,98 @@ var pigPlayer = {
     setupMediaSession() {
         if (!('mediaSession' in navigator)) return;
 
-        navigator.mediaSession.setActionHandler('play', () => this.toggle());
-        navigator.mediaSession.setActionHandler('pause', () => this.toggle());
-        navigator.mediaSession.setActionHandler('stop', () => this.stop());
-        navigator.mediaSession.setActionHandler('previoustrack', () => this.prev());
-        navigator.mediaSession.setActionHandler('nexttrack', () => this.next());
-        navigator.mediaSession.setActionHandler('seekto', (details) => {
-            if (details.seekTime != null && this.audio.duration) {
-                this.audio.currentTime = details.seekTime;
+        var seekBy = (offset) => {
+            var d = this.audio.duration;
+            if (!Number.isFinite(d) || d <= 0) return;
+            this.audio.currentTime = Math.max(0, Math.min(d, this.audio.currentTime + offset));
+            this.updatePositionState();
+        };
+        var handlers = {
+            play: () => { if (this.audio.paused) this.toggle(); },
+            pause: () => { if (!this.audio.paused) this.toggle(); },
+            stop: () => this.stop(),
+            previoustrack: () => this.prev(),
+            nexttrack: () => this.next(),
+            seekbackward: (details) => seekBy(-((details && details.seekOffset) || 10)),
+            seekforward: (details) => seekBy((details && details.seekOffset) || 10),
+            seekto: (details) => {
+                if (details.seekTime != null && this.audio.duration) {
+                    this.audio.currentTime = details.seekTime;
+                    this.updatePositionState();
+                }
             }
+        };
+        Object.keys(handlers).forEach(action => {
+            try { navigator.mediaSession.setActionHandler(action, handlers[action]); } catch (e) { /* action unsupported */ }
         });
+    },
+
+    updatePositionState() {
+        if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+        var d = this.audio && this.audio.duration;
+        if (!Number.isFinite(d) || d <= 0) return;
+        try {
+            navigator.mediaSession.setPositionState({
+                duration: d,
+                playbackRate: this.audio.playbackRate || 1,
+                position: Math.min(Math.max(this.audio.currentTime, 0), d)
+            });
+        } catch (e) { }
+    },
+
+    fallbackArtwork() {
+        return [{ src: new URL('/icons/icon-512.png', location.origin).href, sizes: '512x512', type: 'image/png' }];
+    },
+
+    /// source: { blob } for embedded art, { url } for online art, null for none.
+    async setMediaSessionArtwork(pieceId, source) {
+        if (!('mediaSession' in navigator)) return;
+        var stale = () => !this._currentSong || this._currentSong.pieceId !== pieceId;
+        var artwork = null, objectUrl = null;
+        try {
+            if (source && source.blob) {
+                objectUrl = URL.createObjectURL(source.blob);
+                var sizes = await new Promise(resolve => {
+                    var img = new Image();
+                    img.onload = () => resolve(img.naturalWidth ? img.naturalWidth + 'x' + img.naturalHeight : '512x512');
+                    img.onerror = () => resolve('512x512');
+                    img.src = objectUrl;
+                });
+                artwork = [{ src: objectUrl, sizes: sizes }];
+                if (source.blob.type) artwork[0].type = source.blob.type;
+            } else if (source && source.url) {
+                var url = source.url.replace(/^http:/i, 'https:');
+                try {
+                    var r = await fetch(url, { mode: 'cors' });
+                    if (!r.ok) throw new Error('art fetch ' + r.status);
+                    var blob = await r.blob();
+                    objectUrl = URL.createObjectURL(blob);
+                    artwork = [{ src: objectUrl, sizes: '512x512' }];
+                    if (blob.type) artwork[0].type = blob.type;
+                } catch (e) {
+                    // CORS blocked: let the browser load the https URL itself
+                    artwork = [{ src: new URL(url, location.origin).href, sizes: '512x512' }];
+                }
+            }
+        } catch (e) { artwork = null; }
+        if (stale()) {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            return;
+        }
+        var previous = this._artObjectUrl;
+        this._artObjectUrl = objectUrl;
+        this._mediaArtwork = artwork || this.fallbackArtwork();
+        this.updateMediaSession(this._currentSong);
+        if (previous) URL.revokeObjectURL(previous);
     },
 
     updateMediaSession(song) {
         if (!('mediaSession' in navigator) || !song) return;
-        var artwork = [];
-        var artImg = document.getElementById('homeAlbumArt');
-        if (artImg && artImg.src && artImg.style.display !== 'none') {
-            artwork.push({ src: artImg.src, sizes: '512x512', type: 'image/jpeg' });
-        }
         navigator.mediaSession.metadata = new MediaMetadata({
             title: song.title || 'Unknown',
             artist: song.artist || '',
             album: song.album || '',
-            artwork: artwork
+            artwork: this._mediaArtwork || this.fallbackArtwork()
         });
     },
 

@@ -163,7 +163,14 @@ body {
     .home-now-playing {
         flex-direction: column;
         gap: 2px !important;
-        font-size: 2.2rem !important;
+        font-size: 1.15rem !important;
+    }
+    .home-now-playing > div {
+        width: 100%;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     /* Big touch-friendly transport buttons */
@@ -196,10 +203,81 @@ body {
         width: 60% !important;
     }
 
-    /* Hide album art column on mobile (pig is background) */
     .home-album-art {
         max-width: 70px;
         max-height: 70px;
+    }
+    /* Filter pickers: finger-sized rows */
+    .filter-check-list {
+        max-height: 45vh;
+    }
+    .filter-check-list label {
+        display: flex;
+        align-items: center;
+        font-size: 1rem;
+        min-height: 44px;
+        padding: 6px 4px;
+        white-space: normal;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .filter-check-list input[type="checkbox"] {
+        width: 1.4rem;
+        height: 1.4rem;
+        flex: 0 0 auto;
+    }
+    .filter-check-list label > span {
+        padding: 8px 10px;
+    }
+    #musicSelectBody input.form-control {
+        font-size: 16px;
+        min-height: 44px;
+    }
+    #musicSelectBody a[data-bs-toggle="collapse"] {
+        min-height: 44px;
+        padding: 8px 4px;
+    }
+    /* Sticky player bar */
+    .home-player-bar {
+        position: sticky;
+        bottom: 0;
+        z-index: 1020;
+        background: #FFF0F5;
+        padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)) !important;
+    }
+    .player-transport {
+        flex-wrap: nowrap;
+        gap: 2px;
+    }
+    .player-transport .player-btn {
+        flex: 1 1 0;
+        min-width: 40px;
+        margin-right: 0 !important;
+        padding-left: 0;
+        padding-right: 0;
+    }
+    #homeSeekBar {
+        height: 32px;
+        touch-action: none;
+    }
+    #homeSeekBar::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+    }
+    #homeSeekBar::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+    }
+    .player-volume {
+        display: none !important;
+    }
+    /* No tap delay, no pull-to-refresh bounce */
+    button, a, .btn {
+        touch-action: manipulation;
+    }
+    body {
+        padding-bottom: env(safe-area-inset-bottom);
+        overscroll-behavior-y: contain;
     }
 }
 
@@ -207,8 +285,14 @@ body {
 @media (max-width: 400px) {
     .player-btn {
         font-size: 1.3rem;
-        min-width: 46px;
-        min-height: 46px;
+        min-width: 40px;
+        min-height: 48px;
+    }
+}
+/* Installed PWA: reclaim space */
+@media (display-mode: standalone) {
+    .footer {
+        display: none;
     }
 }
 
