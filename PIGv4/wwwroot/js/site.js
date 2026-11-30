@@ -96,3 +96,12 @@ async function ajaxNavigate(url) {
 window.addEventListener('popstate', function () {
     ajaxNavigate(window.location.pathname);
 });
+
+// ── Service worker (PWA) ──
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function (e) {
+            console.warn('SW registration failed', e);
+        });
+    });
+}
