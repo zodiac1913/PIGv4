@@ -575,3 +575,18 @@
 
 
 /*!! HTML Color Names Outline Buttons END */
+
+/* Installed-PWA indicator: hidden in a normal browser tab */
+.pwa-badge {
+    display: none;
+    background-color: HotPink;
+    color: Navy;
+    font-size: 0.7rem;
+    font-weight: bold;
+    padding: 0.15rem 0.45rem;
+    border-radius: 0.5rem;
+    vertical-align: middle;
+}
+@media (display-mode: standalone) {
+    .pwa-badge { display: inline-block; }
+}

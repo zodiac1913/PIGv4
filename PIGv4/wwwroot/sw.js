@@ -1,7 +1,7 @@
 // PIG service worker: caches the app shell only. Audio and per-user data are never cached.
-const CACHE_VERSION = 'pig-shell-v1';
-const SHELL_CACHE = 'pig-shell-v1';
-const PAGE_CACHE = 'pig-pages-v1';
+const CACHE_VERSION = 'pig-shell-v2';
+const SHELL_CACHE = 'pig-shell-v2';
+const PAGE_CACHE = 'pig-pages-v2';
 
 const PRECACHE_URLS = [
     '/offline.html',
