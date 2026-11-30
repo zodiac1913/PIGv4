@@ -22,33 +22,47 @@ public static class PlaylistResolver
             .ToListAsync();
     }
 
+    // ── Membership rules ─────────────────────────────────────────────
+    // Ticks on a song (ListFilter row) for a Gen Playlist mean:
+    //   Artist only      → every song by that artist is in the playlist
+    //   Title only       → just that song (this exact file)
+    //   Title + Artist   → just that song: every copy with the same title by the same artist
+    // Bump RuleVersion whenever these rules change; the cache is rebuilt once on next start.
+    public const string RuleVersion = "2";
+    /// <summary>INSERT statements that fill PlaylistSong. {0} is replaced by an extra WHERE condition on lf.</summary>
+    private static readonly string[] MembershipSql =
+    {
+        // Title only: this exact file
+        @"INSERT OR IGNORE INTO PlaylistSong (ListId, PieceId)
+          SELECT DISTINCT lf.ListId, h.PieceId
+          FROM ListFilter lf
+          INNER JOIN PieceLookup h ON h.AudioHash = lf.AudioHash
+          WHERE lf.HasTitle = 1 {0}",
+        // Title + Artist: every copy of that song (same artist, same title)
+        @"INSERT OR IGNORE INTO PlaylistSong (ListId, PieceId)
+          SELECT DISTINCT lf.ListId, h2.PieceId
+          FROM ListFilter lf
+          INNER JOIN PieceLookup h1 ON h1.AudioHash = lf.AudioHash
+          INNER JOIN PieceLookup h2 ON h2.Artist = h1.Artist AND h2.Title = h1.Title COLLATE NOCASE
+          WHERE lf.HasTitle = 1 AND lf.HasArtist = 1
+          AND h1.Artist IS NOT NULL AND h1.Artist <> '' AND h1.Title IS NOT NULL AND h1.Title <> '' {0}",
+        // Artist only: every song by that artist
+        @"INSERT OR IGNORE INTO PlaylistSong (ListId, PieceId)
+          SELECT DISTINCT lf.ListId, h2.PieceId
+          FROM ListFilter lf
+          INNER JOIN PieceLookup h1 ON h1.AudioHash = lf.AudioHash
+          INNER JOIN PieceLookup h2 ON h2.Artist = h1.Artist
+          WHERE lf.HasArtist = 1 AND (lf.HasTitle = 0 OR lf.HasTitle IS NULL)
+          AND h1.Artist IS NOT NULL AND h1.Artist <> '' {0}"
+    };
     public static async Task RebuildPlaylist(PigContext context, int listId)
     {
         await EnsureTables(context);
         await context.Database.ExecuteSqlRawAsync(
             "DELETE FROM PlaylistSong WHERE ListId = {0}", listId);
-
-        await context.Database.ExecuteSqlRawAsync(@"
-            INSERT INTO PlaylistSong (ListId, PieceId)
-            SELECT DISTINCT {0}, h.PieceId
-            FROM ListFilter lf
-            INNER JOIN PieceLookup h ON h.AudioHash = lf.AudioHash
-            WHERE lf.ListId = {0} AND lf.HasTitle = 1", listId);
-
-        await context.Database.ExecuteSqlRawAsync(@"
-            INSERT OR IGNORE INTO PlaylistSong (ListId, PieceId)
-            SELECT DISTINCT {0}, h2.PieceId
-            FROM ListFilter lf
-            INNER JOIN PieceLookup h1 ON h1.AudioHash = lf.AudioHash
-            INNER JOIN PieceLookup h2 ON h2.Artist = h1.Artist
-            WHERE lf.ListId = {0} AND lf.HasArtist = 1
-            AND h1.Artist IS NOT NULL
-            AND NOT EXISTS (
-                SELECT 1 FROM PlaylistSong ps
-                WHERE ps.ListId = {0} AND ps.PieceId = h2.PieceId
-            )", listId);
+        foreach (var sql in MembershipSql)
+            await context.Database.ExecuteSqlRawAsync(string.Format(sql, "AND lf.ListId = {0}"), listId);
     }
-
     public static async Task RebuildPlaylists(PigContext context, IEnumerable<int> listIds)
     {
         foreach (var id in listIds)
@@ -61,34 +75,29 @@ public static class PlaylistResolver
     {
         await EnsureTables(context);
         await RefreshLookup(context);
-
+        await context.Database.OpenConnectionAsync();
+        await context.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE IF NOT EXISTS PigMeta (Key TEXT PRIMARY KEY, Value TEXT)");
+        var version = await context.Database
+            .SqlQueryRaw<string>("SELECT Value FROM PigMeta WHERE Key = 'PlaylistRuleVersion'")
+            .ToListAsync();
         using var cmd = context.Database.GetDbConnection().CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM PlaylistSong";
-        await context.Database.OpenConnectionAsync();
         var existing = Convert.ToInt64(await cmd.ExecuteScalarAsync());
-        if (existing > 0) return;
-
-        await context.Database.ExecuteSqlRawAsync(@"
-            INSERT INTO PlaylistSong (ListId, PieceId)
-            SELECT DISTINCT lf.ListId, h.PieceId
-            FROM ListFilter lf
-            INNER JOIN PieceLookup h ON h.AudioHash = lf.AudioHash
-            WHERE lf.HasTitle = 1");
-
-        await context.Database.ExecuteSqlRawAsync(@"
-            INSERT OR IGNORE INTO PlaylistSong (ListId, PieceId)
-            SELECT DISTINCT lf.ListId, h2.PieceId
-            FROM ListFilter lf
-            INNER JOIN PieceLookup h1 ON h1.AudioHash = lf.AudioHash
-            INNER JOIN PieceLookup h2 ON h2.Artist = h1.Artist
-            WHERE lf.HasArtist = 1
-            AND h1.Artist IS NOT NULL
-            AND NOT EXISTS (
-                SELECT 1 FROM PlaylistSong ps
-                WHERE ps.ListId = lf.ListId AND ps.PieceId = h2.PieceId
-            )");
+        if (existing > 0 && version.FirstOrDefault() == RuleVersion) return;
+        Console.WriteLine($"Rebuilding Gen Playlist cache (rules v{RuleVersion})...");
+        using (var tx = await context.Database.BeginTransactionAsync())
+        {
+            await context.Database.ExecuteSqlRawAsync("DELETE FROM PlaylistSong");
+            foreach (var sql in MembershipSql)
+                await context.Database.ExecuteSqlRawAsync(string.Format(sql, ""));
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT OR REPLACE INTO PigMeta (Key, Value) VALUES ('PlaylistRuleVersion', {0})", RuleVersion);
+            await tx.CommitAsync();
+        }
+        cmd.CommandText = "SELECT COUNT(*) FROM PlaylistSong";
+        Console.WriteLine($"Gen Playlist cache rebuilt: {await cmd.ExecuteScalarAsync()} entries");
     }
-
     // ── PieceLookup management ───────────────────────────────────────
 
     /// <summary>

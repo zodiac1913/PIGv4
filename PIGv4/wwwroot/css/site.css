@@ -211,3 +211,24 @@ body {
         min-height: 46px;
     }
 }
+
+/* ── Saved Music (navbar) ─────────────────────────────────────── */
+.saved-music-menu {
+    min-width: 260px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.saved-music-item {
+    display: flex;
+    align-items: center;
+}
+.saved-music-item .dropdown-item {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.saved-music-delete {
+    flex: 0 0 auto;
+    margin-right: 0.5rem;
+}

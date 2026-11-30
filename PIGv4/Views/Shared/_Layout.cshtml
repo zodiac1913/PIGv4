@@ -44,6 +44,24 @@
                         <li class="nav-item">
                             <a class="nav-link navpig-link" title="Manage song folders for export" asp-area="" asp-controller="Folders" asp-action="Index">Folders</a>
                         </li>
+                        <li class="nav-item dropdown d-flex align-items-center">
+                            <button type="button" class="nav-link navpig-link dropdown-toggle btn btn-link" id="savedMusicToggle"
+                                    data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Save or recall your music selections">
+                                Saved Music
+                            </button>
+                            <ul class="dropdown-menu saved-music-menu" aria-labelledby="savedMusicToggle" id="savedMusicMenu">
+                                <li>
+                                    <button type="button" class="dropdown-item" onclick="savedMusic.saveCurrent()">
+                                        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Save Music
+                                    </button>
+                                </li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li id="savedMusicEmpty"><span class="dropdown-item-text small text-muted">No saved music yet</span></li>
+                            </ul>
+                            <button type="button" class="nav-link navpig-link btn btn-link px-1" id="savedMusicSortBtn" onclick="savedMusic.toggleSort()">
+                                <i class="bi bi-sort-alpha-down" aria-hidden="true"></i>
+                            </button>
+                        </li>
                     </ul>
                     <ul class="navbar-nav ms-auto">
                         <li class="nav-item">
@@ -136,5 +154,6 @@
 </div>
 
     <script src="~/js/player.js" asp-append-version="true"></script>
+    <script src="~/js/savedmusic.js" asp-append-version="true"></script>
 </body>
 </html>

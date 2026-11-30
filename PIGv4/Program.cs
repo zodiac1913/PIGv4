@@ -79,6 +79,9 @@ using (var scope = app.Services.CreateScope())
         "CREATE TABLE IF NOT EXISTS ApiToken (ApiTokenId INTEGER PRIMARY KEY AUTOINCREMENT, AppUserId INTEGER NOT NULL, Token TEXT NOT NULL, DeviceName TEXT, Created TEXT NOT NULL DEFAULT (datetime('now')), LastUsed TEXT, IsActive INTEGER NOT NULL DEFAULT 1);",
         "CREATE UNIQUE INDEX IF NOT EXISTS IX_ApiToken_Token ON ApiToken(Token);",
         // Album art the user rejected with the trash button (never offered again for that song)
+        // Saved Music: named snapshots of a user's home page selections
+        "CREATE TABLE IF NOT EXISTS SavedMusic (SavedMusicId INTEGER PRIMARY KEY AUTOINCREMENT, AppUserId INTEGER NOT NULL, Name TEXT NOT NULL, Selections TEXT NOT NULL, Created TEXT NOT NULL);",
+        "CREATE INDEX IF NOT EXISTS IX_SavedMusic_AppUserId ON SavedMusic(AppUserId);",
         "CREATE TABLE IF NOT EXISTS AlbumArtRejected (PieceId INTEGER NOT NULL, Url TEXT NOT NULL, Rejected TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (PieceId, Url));"
     };
     foreach (var sql in indexes)

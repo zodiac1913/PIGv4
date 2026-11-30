@@ -56,9 +56,10 @@ var songDetail = {
             + '<div class="table-responsive" style="max-height:50vh;overflow-y:auto;">'
             + '<table class="table table-sm table-striped table-hover mb-0">'
             + '<thead class="sticky-top table-dark"><tr><th>Playlist</th>'
-            + '<th class="text-center" title="This song">Title</th>'
-            + '<th class="text-center" title="All by artist">Artist</th></tr></thead>'
+            + '<th class="text-center" title="Title: just this song">Title</th>'
+            + '<th class="text-center" title="Artist alone: every song by this artist. Title + Artist: just this song (all copies).">Artist</th></tr></thead>'
             + '<tbody id="sd_filterBody"></tbody></table></div>'
+            + '<p class="small text-muted mb-1 px-2">Artist alone = every song by this artist. Title (with or without Artist) = just this song.</p>'
             + '<span id="sd_filterStatus" class="ms-2 small"></span>'
             + '</div></div></div></div>';
     },
@@ -114,7 +115,7 @@ var songDetail = {
             if (hasArtist) {
                 artistCell = '<input type="checkbox" class="form-check-input sd-filter-artist" data-listid="' + pl.listId + '" checked />';
             } else if (artistFlaggedElsewhere) {
-                artistCell = '<span title="Artist set on: ' + songDetail.esc(artistFlagSong) + '" style="cursor:help;"><i class="bi bi-check-square-fill"></i></i></span>';
+                artistCell = '<span title="All songs by this artist are in this playlist (Artist set on: ' + songDetail.esc(artistFlagSong) + ')" style="cursor:help;"><i class="bi bi-check-square-fill" aria-hidden="true"></i><span class="visually-hidden">All songs by this artist, set on ' + songDetail.esc(artistFlagSong) + '</span></span>';
             } else {
                 artistCell = '<input type="checkbox" class="form-check-input sd-filter-artist" data-listid="' + pl.listId + '" />';
             }

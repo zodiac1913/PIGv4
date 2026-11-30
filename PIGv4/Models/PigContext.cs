@@ -18,6 +18,7 @@ public class PigContext : DbContext
     public DbSet<Log> Log { get; set; }
     public DbSet<AppUser> AppUser { get; set; }
     public DbSet<ApiToken> ApiToken { get; set; }
+    public DbSet<SavedMusic> SavedMusic { get; set; }
     
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +37,8 @@ public class PigContext : DbContext
         modelBuilder.Entity<AppUser>().HasIndex(u => u.Username).IsUnique();
         modelBuilder.Entity<ApiToken>().HasKey(t => t.ApiTokenId);
         modelBuilder.Entity<ApiToken>().HasIndex(t => t.Token).IsUnique();
+        modelBuilder.Entity<SavedMusic>().HasKey(s => s.SavedMusicId);
+        modelBuilder.Entity<SavedMusic>().HasIndex(s => s.AppUserId);
         
         // Index AudioHash on Piece for fast lookups and dedup
         modelBuilder.Entity<Piece>()

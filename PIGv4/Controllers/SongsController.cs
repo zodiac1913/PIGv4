@@ -75,7 +75,7 @@ public class SongsController : Controller
             .Select(lf => new { lf.ListFilterId, lf.ListId, lf.HasArtist, lf.HasTitle, lf.HasGenre })
             .ToListAsync();
 
-        // Check if this artist has HasArtist=true on ANY song for each playlist
+        // Artist-wide ticks: Artist without Title on another song by this artist puts ALL their songs in that playlist
         List<object>? artistFlags = null;
         if (!string.IsNullOrEmpty(piece.Artist))
         {
@@ -84,14 +84,14 @@ public class SongsController : Controller
                 .Select(p => p.AudioHash).Distinct().ToListAsync();
 
             artistFlags = await _context.ListFilter
-                .Where(lf => artistHashes.Contains(lf.AudioHash) && lf.HasArtist == true && lf.AudioHash != piece.AudioHash)
+                .Where(lf => artistHashes.Contains(lf.AudioHash) && lf.HasArtist == true && lf.HasTitle != true && lf.AudioHash != piece.AudioHash)
                 .Select(lf => new { lf.ListId, lf.AudioHash })
                 .Distinct()
                 .ToListAsync<object>();
 
             // Get the song names for tooltip
             var artistFlagDetails = await _context.ListFilter
-                .Where(lf => artistHashes.Contains(lf.AudioHash) && lf.HasArtist == true && lf.AudioHash != piece.AudioHash)
+                .Where(lf => artistHashes.Contains(lf.AudioHash) && lf.HasArtist == true && lf.HasTitle != true && lf.AudioHash != piece.AudioHash)
                 .Join(_context.PieceLookup, lf => lf.AudioHash, p => p.AudioHash, (lf, p) => new { lf.ListId, p.Title })
                 .ToListAsync();
 

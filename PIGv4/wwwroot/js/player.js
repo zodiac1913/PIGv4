@@ -51,6 +51,7 @@ var pigPlayer = {
             this.loadFilterSection('/Player/Filters?type=artists', 'homeFilterArtists', 'homeArtistBadge')
         ]);
         this.restoreSelections();
+        if (typeof savedMusic !== 'undefined' && document.getElementById('homeFilterGenPlaylists')) savedMusic.onHomeReady();
     },
 
     async loadFilterSection(url, containerId, badgeId, isPlaylist) {
@@ -734,6 +735,38 @@ var pigPlayer = {
         if (artBtn && artBtn.style.display !== 'none') artBtn.focus();
     },
 
+    /// Restore a Saved Music snapshot and start playing it.
+    async applySavedSelections(sel) {
+        sel = sel || {};
+        var groups = {
+            homeFilterGenPlaylists: sel.playlists, homeFilterFolders: sel.folders,
+            homeFilterGenres: sel.genres, homeFilterArtists: sel.artists
+        };
+        Object.keys(groups).forEach(containerId => {
+            var vals = (groups[containerId] || []).map(String);
+            document.querySelectorAll('#' + containerId + ' input[type="checkbox"]').forEach(cb => {
+                cb.checked = vals.indexOf(cb.value) >= 0;
+            });
+        });
+        this.updateBadge('homeFilterGenPlaylists', 'homeGenPlaylistBadge');
+        this.updateBadge('homeFilterFolders', 'homeFolderBadge');
+        this.updateBadge('homeFilterGenres', 'homeGenreBadge');
+        this.updateBadge('homeFilterArtists', 'homeArtistBadge');
+        this.pickedSongIds = new Set((sel.pickedSongIds || []).map(Number).filter(n => n > 0));
+        this.shuffle = !!sel.shuffle;
+        this.repeatMode = ['off', 'all', 'one'].indexOf(sel.repeatMode) >= 0 ? sel.repeatMode : 'off';
+        this.updateShuffleRepeatButtons();
+        this.saveSelections();
+        await this.browse();
+        if (this.playlist.length === 0) {
+            this.setHomeInfo('homeTitle', 'No songs match that saved music');
+            return;
+        }
+        if (this.shuffle) this.shuffleArray(this.playlist);
+        this.currentIndex = 0;
+        this.playedIds.clear();
+        this.playSong(this.playlist[0]);
+    },
     clearQueue() {
         // Uncheck all filter checkboxes
         document.querySelectorAll('#homeFilterGenPlaylists input, #homeFilterFolders input, #homeFilterGenres input, #homeFilterArtists input')
