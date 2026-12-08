@@ -29,3 +29,5 @@ keys/
 PIGv4-data/backups/
 # macOS archive junk
 __MACOSX*
+# Secrets (AcoustID key etc.)
+.env

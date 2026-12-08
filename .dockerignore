@@ -19,3 +19,4 @@ LICENSE
 # Ensure the project source is never excluded
 !PIGv4/
 !PIGv4/**
+.env

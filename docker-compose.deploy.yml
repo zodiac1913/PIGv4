@@ -6,6 +6,10 @@ services:
     volumes:
       - ./PIGv4-data:/data
       - ./keys:/root/.aspnet/DataProtection-Keys
+    # Secrets (AcoustId__ApiKey) come from .env next to this file
+    env_file:
+      - path: .env
+        required: false
     restart: unless-stopped
     # Cap container logs: 3 files x 10 MB
     logging:
