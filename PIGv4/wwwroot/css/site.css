@@ -38,7 +38,8 @@ body {
 
 .navpig-link:focus,
 .navpig-link:active,
-.navpig-link.active {
+.navpig-link.active,
+.navpig-link.show {
     color: lawngreen;
 }
 
@@ -298,21 +299,51 @@ body {
 
 /* ── Saved Music (navbar) ─────────────────────────────────────── */
 .saved-music-menu {
-    min-width: 260px;
-    max-height: 60vh;
+    /* above sticky table headers (Bootstrap .sticky-top is 1020) */
+    z-index: 1035;
+    min-width: 320px;
+    max-width: 92vw;
+    max-height: 70vh;
     overflow-y: auto;
+}
+/* Open below the navy navbar, not over it (navbar padding + 1px border) */
+.navbar .saved-music-menu[data-bs-popper] {
+    margin-top: calc(var(--bs-navbar-padding-y, 0.5rem) + 1px);
+}
+.saved-music-section + .saved-music-section {
+    margin-top: 0.35rem;
+}
+.saved-music-head {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+.saved-music-head > sml-reactive-button:first-child {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    text-align: left;
 }
 .saved-music-item {
     display: flex;
     align-items: center;
+    gap: 0.25rem;
+    padding: 0.1rem 0 0.1rem 0.75rem;
 }
-.saved-music-item .dropdown-item {
+.saved-music-item > sml-reactive-button.saved-music-play {
     flex: 1 1 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    justify-content: flex-start;
+    text-align: left;
 }
-.saved-music-delete {
+.saved-music-copy-badge {
     flex: 0 0 auto;
-    margin-right: 0.5rem;
+    font-size: 0.7rem;
+}
+/* SRB hides labels under 768px; names must stay visible in this menu */
+.saved-music-menu sml-reactive-button.smlRB .smlRBText {
+    display: inline !important;
+    text-align: left !important;
+}
+.saved-music-menu sml-reactive-button.smlRB {
+    justify-content: flex-start;
 }

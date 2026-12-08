@@ -27,3 +27,5 @@ Thumbs.db
 keys/
 # Local data backups (row exports before manual DB fixes)
 PIGv4-data/backups/
+# macOS archive junk
+__MACOSX*

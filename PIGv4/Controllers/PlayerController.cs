@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -77,6 +78,12 @@ public class PlayerController : Controller
         // Build separate queries for each filter type, then UNION them (OR logic)
         var queries = new List<IQueryable<PieceLookup>>();
 
+        // Off-season, Christmas-time playlists contribute nothing (e.g. from an old Saved Music set)
+        if (listIds != null && listIds.Count > 0 && !IsChristmasSeason())
+        {
+            var seasonal = await SeasonalListIds();
+            listIds = listIds.Where(id => !seasonal.Contains(id)).ToList();
+        }
         if (listIds != null && listIds.Count > 0)
         {
             var pieceIds = await PlaylistResolver.ResolvePieceIds(_context, listIds);
@@ -221,6 +228,33 @@ public class PlayerController : Controller
         if (!poll) StartArtLookup(piece.PieceId, piece.Artist, piece.Album, piece.Year);
         return NotFound(new { searching = AlbumArtLookup.IsRunning(piece.PieceId) });
     }
+    /// <summary>Player error reported by the browser (audio failed to load or play). Logged as one PROBLEM line.</summary>
+    [HttpPost]
+    [RequestSizeLimit(16 * 1024)]
+    public async Task<IActionResult> ClientError([FromBody] List<ClientErrorReport>? reports)
+    {
+        if (reports == null || reports.Count == 0) return Ok();
+        var cache = HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
+        var key = "client-errors:" + User.Identity?.Name;
+        var count = cache.GetOrCreate(key, e => { e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1); return new int[1]; })!;
+        foreach (var r in reports.Take(20))
+        {
+            // At most 30 reports per user per minute
+            if (++count[0] > 30) { ProblemLog.Write($"client reports throttled user={ProblemLog.User(HttpContext)}"); break; }
+            string song = "";
+            if (r.PieceId is int pid && pid > 0)
+            {
+                var p = await _context.PieceLookup.Where(x => x.PieceId == pid)
+                    .Select(x => new { x.Artist, x.Title, x.Seconds, x.FileSize }).FirstOrDefaultAsync();
+                song = p == null ? " (song not found)" : $" \"{ProblemLog.Clean(p.Artist, 60)} - {ProblemLog.Clean(p.Title, 80)}\" {p.Seconds}s {p.FileSize}B";
+            }
+            ProblemLog.Write($"client {ProblemLog.Clean(r.Kind, 20)} id={r.PieceId}{song} code={r.Code} " +
+                $"check={r.CheckStatus} online={r.Online} user={ProblemLog.User(HttpContext)} " +
+                $"device={ProblemLog.ShortAgent(Request.Headers.UserAgent)} at={ProblemLog.Clean(r.At, 30)} " +
+                $"msg={ProblemLog.Clean(r.Message, 150)}");
+        }
+        return Ok();
+    }
     /// <summary>Reject the current online album art and look for a different one.</summary>
     [HttpPost]
     public async Task<IActionResult> RejectAlbumArt(int id)
@@ -293,7 +327,7 @@ public class PlayerController : Controller
         {
             var plQuery = _context.List.AsQueryable();
             if (!IsChristmasSeason())
-                plQuery = plQuery.Where(l => !l.Title.Contains("Christmas"));
+                plQuery = plQuery.Where(l => !l.Title.Contains("Christmas") && !SeasonalTitles.Contains(l.Title));
             var playlists = await plQuery
                 .OrderBy(l => l.Title)
                 .Select(l => new { l.ListId, l.Title })
@@ -313,16 +347,26 @@ public class PlayerController : Controller
     }
 
     /// <summary>
-    /// Christmas season: Thanksgiving (4th Thursday of Nov) through Jan 15, inclusive.
-    /// Off-season: Jan 16 through day before Thanksgiving.
+    /// Christmas season: Thanksgiving (4th Thursday of Nov) through Jan 5, the Twelfth Day of Christmas (Dec 25 = day 1), inclusive.
+    /// Off-season: Jan 6 (Epiphany) through the day before Thanksgiving. Covers the Christmas folder and Christmas-time Gen Playlists (any "Christmas" title, Nativitatis). US Eastern dates.
     /// </summary>
+    private static DateTime EasternToday()
+    {
+        try { return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "America/New_York").Date; }
+        catch (TimeZoneNotFoundException) { return DateTime.Today; }
+    }
+    /// <summary>Christmas-time Gen Playlists whose names don't contain "Christmas".</summary>
+    private static readonly string[] SeasonalTitles = { "Nativitatis" };
+    private async Task<HashSet<int>> SeasonalListIds() =>
+        (await _context.List.Where(l => l.Title.Contains("Christmas") || SeasonalTitles.Contains(l.Title))
+            .Select(l => l.ListId).ToListAsync()).ToHashSet();
     private static bool IsChristmasSeason()
     {
-        var today = DateTime.Today;
+        var today = EasternToday();
         var year = today.Year;
 
-        // Jan 1–15 inclusive = still Christmas season from previous year
-        if (today.Month == 1 && today.Day <= 15) return true;
+        // Jan 1-5 inclusive = still Christmas season from previous year
+        if (today.Month == 1 && today.Day <= 5) return true;
 
         // Find Thanksgiving: 4th Thursday of November this year
         var nov1 = new DateTime(year, 11, 1);
@@ -334,4 +378,15 @@ public class PlayerController : Controller
 
         return false;
     }
+}
+
+public class ClientErrorReport
+{
+    public string? Kind { get; set; }
+    public int? PieceId { get; set; }
+    public int? Code { get; set; }
+    public int? CheckStatus { get; set; }
+    public bool? Online { get; set; }
+    public string? Message { get; set; }
+    public string? At { get; set; }
 }

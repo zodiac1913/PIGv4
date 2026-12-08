@@ -30,4 +30,7 @@ public class AppUser
     public DateTime Created { get; set; } = DateTime.Now;
     
     public DateTime? LastLogin { get; set; }
+    /// <summary>Changes when sessions must end (deactivate, password or role change). Copied into the login cookie.</summary>
+    [StringLength(64)]
+    public string? SecurityStamp { get; set; }
 }

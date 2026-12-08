@@ -1,7 +1,8 @@
 // PIG service worker: caches the app shell only. Audio and per-user data are never cached.
-const CACHE_VERSION = 'pig-shell-v2';
-const SHELL_CACHE = 'pig-shell-v2';
-const PAGE_CACHE = 'pig-pages-v2';
+// Bump these to drop every cached file on the next visit.
+const CACHE_VERSION = 'pig-shell-v3';
+const SHELL_CACHE = 'pig-shell-v3';
+const PAGE_CACHE = 'pig-pages-v3';
 
 const PRECACHE_URLS = [
     '/offline.html',
@@ -52,24 +53,50 @@ function isStatic(path) {
     return path === '/manifest.webmanifest' || STATIC_PREFIXES.some(function (p) { return path.startsWith(p); });
 }
 
-function staleWhileRevalidate(request) {
+// Files with ?v=<hash> (asp-append-version) never change, so they are served from cache by their FULL url.
+// A new deploy gives a new hash, which is a cache miss, so the new file is fetched right away.
+function isVersioned(url) {
+    return url.searchParams.has('v');
+}
+function putStatic(cache, request, response) {
+    if (!response.ok || response.redirected || response.type !== 'basic') return;
+    var url = new URL(request.url);
+    // Keep one copy per file: drop older versions of the same path
+    cache.keys().then(function (keys) {
+        keys.forEach(function (k) {
+            var ku = new URL(k.url);
+            if (ku.pathname === url.pathname && ku.search !== url.search) cache.delete(k);
+        });
+    });
+    cache.put(request, response.clone());
+}
+function cacheFirstVersioned(request) {
     return caches.open(SHELL_CACHE).then(function (cache) {
-        return cache.match(request, { ignoreSearch: true }).then(function (cached) {
-            var network = fetch(request).then(function (response) {
-                if (response.ok && !response.redirected && response.type === 'basic') {
-                    cache.put(request, response.clone());
-                }
+        return cache.match(request).then(function (cached) {
+            if (cached) return cached;
+            return fetch(request).then(function (response) {
+                putStatic(cache, request, response);
                 return response;
             });
-            if (cached) {
-                network.catch(function () { });
-                return cached;
-            }
-            return network;
         });
     });
 }
-
+// Unversioned static files (sml modules, icons, precache list): network first so updates show
+// immediately, cache only when offline.
+function networkFirstStatic(request) {
+    return caches.open(SHELL_CACHE).then(function (cache) {
+        return fetch(request).then(function (response) {
+            putStatic(cache, request, response);
+            return response;
+        }).catch(function () {
+            return cache.match(request).then(function (cached) {
+                return cached || cache.match(request, { ignoreSearch: true }).then(function (any) {
+                    return any || Response.error();
+                });
+            });
+        });
+    });
+}
 function networkFirst(request, isNavigation) {
     return fetch(request).then(function (response) {
         var type = response.headers.get('content-type') || '';
@@ -114,7 +141,7 @@ self.addEventListener('fetch', function (event) {
 
     // (b) static shell assets
     if (isStatic(url.pathname)) {
-        event.respondWith(staleWhileRevalidate(request));
+        event.respondWith(isVersioned(url) ? cacheFirstVersioned(request) : networkFirstStatic(request));
         return;
     }
 

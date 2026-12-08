@@ -1,0 +1,486 @@
+/* Reporting-owned styles, independent of shared SML component styles. */
+/* Override Bootstrap's grouped-button rounding when a dropdown menu follows. */
+sml-reporting .btn-group > button.btn[data-right-paren]:not(.dropdown-toggle),
+sml-reporting .btn-group > button.btn[data-right-dot]:not(.dropdown-toggle) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 5px;
+  border-top-right-radius: 5px;
+}
+
+.sml-reporting-ribbon {
+  --s: 50px;
+  --d: 20px;
+  --c: 20px;
+  padding: 0 calc(var(--s) + var(--d)) var(--d);
+  background:
+    conic-gradient(at left var(--s) bottom var(--d), #0000 25%, #0008 0 37.5%, #0004 0) 0 / 50% no-repeat,
+    conic-gradient(at right var(--s) bottom var(--d), #0004 62.5%, #0008 0 75%, #0000 0) 100% / 50% no-repeat;
+  clip-path: polygon(0 var(--d), var(--s) var(--d), var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--d), 100% var(--d), calc(100% - var(--c)) calc(50% + var(--d)/2), 100% 100%, calc(100% - var(--s) - var(--d)) 100%, calc(100% - var(--s) - var(--d)) calc(100% - var(--d)), calc(var(--s) + var(--d)) calc(100% - var(--d)), calc(var(--s) + var(--d)) 100%, 0 100%, var(--c) calc(50% + var(--d)/2));
+  width: fit-content;
+  font-weight: 400;
+  display: inline-block;
+  text-align: center;
+  white-space: nowrap;
+  vertical-align: middle;
+  border: 1px solid transparent;
+  font-size: 1.5rem;
+}
+
+.sml-reporting-ribbon-sm {
+  font-size: 1.1rem;
+  border-radius: .3rem;
+  --s: 35px;
+  --d: 8px;
+  --c: 6px;
+}
+
+.sml-reporting-ribbon-warning {
+  color: navy;
+  background-color: #ffd218;
+  border-color: #ffd218;
+}
+/** Color Fixes **/
+
+sml-reporting .nav-tabs .sml-reporting-tab-link:not(.active),
+sml-reporting .nav-tabs .sml-reporting-tab-link:not(.active):hover,
+sml-reporting .nav-tabs .sml-reporting-tab-link:not(.active):focus {
+  color: navy;
+}
+
+sml-reporting .nav-tabs .sml-reporting-tab-link.active {
+  color: black;
+  background-color: blanchedalmond;
+  border-bottom-color: blanchedalmond;
+  margin-bottom: -1px;
+}
+
+.reportingClearFiltersLi {
+    background-color: #094EB4;
+}
+
+.reportingClearFiltersBtn {
+    color: #52D9F4;
+    background-color: Navy;
+    border-color: Navy;
+    --bs-btn-color: #52D9F4;
+    --bs-btn-hover-color: #52D9F4;
+    --bs-btn-active-color: #52D9F4;
+    --bs-btn-disabled-color: #52D9F4;
+  --bs-btn-focus-shadow-rgb: 9, 78, 180;
+}
+
+.reportingClearFiltersBtn:hover {
+    color: #52D9F4;
+    background-color: #073D8D;
+    border-color: #073D8D;
+}
+
+.reportingClearFiltersBtn:active,
+.reportingClearFiltersBtn.active {
+    color: #52D9F4;
+    background-color: #052F6D;
+    border-color: #052F6D;
+}
+
+.reportingClearFiltersBtn:focus,
+.reportingClearFiltersBtn:focus-visible {
+  color: #52D9F4;
+  border-color: #073D8D;
+  outline: none;
+  box-shadow: none;
+}
+
+
+
+
+
+/** Color Fixes **/
+
+
+/** sml-reporting-button **/
+
+sml-reporting-button.smlReportingButton {
+  display: inline-flex;
+  align-items: center;
+}
+
+sml-reporting-button.smlReportingButton > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+sml-reporting-button.smlReportingButton .smlReportingButtonText {
+  margin-left: 0.15rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media only screen and (max-width: 767.98px) {
+  sml-reporting-button.smlReportingButton {
+    justify-content: center;
+  }
+
+  sml-reporting-button.smlReportingButton > span {
+    width: auto;
+    justify-content: center;
+  }
+
+  sml-reporting-button.smlReportingButton .smlReportingButtonText,
+  sml-reporting-button.smlReportingButton .hideOnMediumOrLessWindow {
+    display: none !important;
+  }
+}
+
+sml-reporting-button:focus-visible {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+}
+
+/* WCAG Fix #20: Dark mode focus indicator contrast */
+@media (prefers-color-scheme: dark) {
+  sml-reporting-button:focus-visible {
+    outline-color: #64d5ff;  /* Lighter blue: ~4.5:1 contrast on dark backgrounds */
+  }
+}
+
+
+/** SCREEN READER ONLY **/
+sml-reporting-button .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/** END SCREEN READER ONLY **/
+
+/** END sml-reporting-button **/
+
+/** sml-reporting-modal **/
+
+.sml-reporting-modal-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.62);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.sml-reporting-modal-overlay.sml-reporting-modal-overlay-no-backdrop {
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: transparent;
+}
+
+.sml-reporting-modal-shell {
+  width: min(var(--sml-reporting-modal-width, 42rem), calc(100vw - 2rem));
+  max-width: 100%;
+  max-height: calc(100vh - 2rem);
+}
+
+.sml-reporting-modal-surface {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 0.9rem;
+  box-shadow: 0 2rem 4rem rgba(15, 23, 42, 0.28);
+  overflow: hidden;
+  outline: 0;
+}
+
+.sml-reporting-modal-content-root,
+.sml-reporting-modal-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sml-reporting-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.sml-reporting-modal-header.sml-reporting-modal-header-default {
+  background: linear-gradient(180deg, #2454a6 0%, #1c4284 100%);
+  color: #ffffff;
+}
+
+.sml-reporting-modal-title {
+  flex: 1 1 auto;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sml-reporting-modal-body {
+  overflow: auto;
+  padding: 1.25rem;
+  background: #ffffff;
+}
+
+.sml-reporting-modal-footer {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.25rem 1.25rem;
+  background: #f8fafc;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.sml-reporting-modal-footnote {
+  color: #495057;
+}
+
+.sml-reporting-modal-actions,
+.sml-reporting-modal-legacy-actions {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.sml-reporting-modal-json {
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+}
+
+.sml-reporting-modal-actions {
+  grid-auto-flow: column;
+  justify-content: end;
+  width: auto;
+}
+
+.sml-reporting-modal-legacy-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sml-reporting-modal-legacy-actions .btn,
+.sml-reporting-modal-actions .btn {
+  width: 100%;
+}
+
+/* Focus visible indicator for keyboard navigation */
+.sml-reporting-modal-surface:focus-visible {
+  outline: 3px solid #0d6efd;
+  outline-offset: 2px;
+}
+
+/* Close button styling for accessibility and contrast */
+.sml-reporting-modal-close-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  line-height: 1;
+  font-weight: 700;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+
+.sml-reporting-modal-header.sml-reporting-modal-header-default .sml-reporting-modal-close-button {
+  color: #ffffff;
+  opacity: 1;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.3));
+}
+
+.sml-reporting-modal-header.sml-reporting-modal-header-default .sml-reporting-modal-close-button:hover {
+  opacity: 1;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.5));
+}
+
+.sml-reporting-modal-header.sml-reporting-modal-header-default .sml-reporting-modal-close-button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Respect user's motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .sml-reporting-modal-overlay {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .sml-reporting-modal-surface {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .sml-reporting-modal-shell {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 575px) {
+  .sml-reporting-modal-overlay {
+    padding: 0.75rem;
+  }
+
+  .sml-reporting-modal-shell,
+  .sml-reporting-modal-surface {
+    max-height: calc(100vh - 1.5rem);
+  }
+
+  .sml-reporting-modal-legacy-actions,
+  .sml-reporting-modal-actions {
+    grid-template-columns: 1fr;
+    grid-auto-flow: row;
+    width: 100%;
+  }
+}
+
+/** END sml-reporting-modal **/
+/*smlAutoComplete adjustments**/
+.sml-reporting-ac {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sml-reporting-ac label {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.sml-reporting-ac-input {
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 1rem;
+  width: 100%;
+}
+
+.sml-reporting-ac-input-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sml-reporting-ac-input-wrap .sml-reporting-ac-input {
+  padding-right: 2.25rem;
+}
+
+.sml-reporting-ac-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6c757d;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.sml-reporting-ac-clear.hidden {
+  display: none;
+}
+
+.sml-reporting-ac-clear:hover,
+.sml-reporting-ac-clear:focus-visible {
+  background: #dfe3e8;
+  color: #212529;
+  outline: 2px solid #0b3b7e;
+  outline-offset: 2px;
+}
+
+.sml-reporting-ac-input:focus-visible {
+  outline: 2px solid #0b3b7e;
+  outline-offset: 2px;
+  border-color: #007bff;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+}
+
+.sml-reporting-ac-select {
+  border: 2px solid #007bff;
+  border-radius: 4px;
+  background: white;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.sml-reporting-ac-select-popup {
+  position: fixed;
+  z-index: 2147483000;
+  margin: 0;
+  box-shadow: 0 0.75rem 1.5rem rgba(15, 23, 42, 0.18);
+}
+
+.sml-reporting-ac-select:focus-visible {
+  outline: 2px solid #0b3b7e;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.2);
+}
+
+.sml-reporting-ac-select.hidden {
+  display: none;
+}
+
+/* Optional: Style the first ~~~SELECT~~~ option differently */
+.sml-reporting-ac-select option[value=""] {
+  font-style: italic;
+  color: #666;
+}
+/** END smlAutoComplete **/
+/* Lone auto-complete responsive display helpers */
+.sml-reporting-lone-mobile-icon {
+  display: none !important;
+}
+
+.sml-reporting-lone-mobile-sr {
+  display: none !important;
+}
+
+.sml-reporting-lone-desktop-text {
+  display: inline !important;
+}
+
+@media only screen and (max-width: 991.98px) {
+  .sml-reporting-lone-mobile-icon {
+    display: inline-block !important;
+  }
+
+  .sml-reporting-lone-mobile-sr {
+    display: inline !important;
+  }
+
+  .sml-reporting-lone-desktop-text {
+    display: none !important;
+  }
+}

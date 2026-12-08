@@ -39,6 +39,7 @@ public class PigContext : DbContext
         modelBuilder.Entity<ApiToken>().HasIndex(t => t.Token).IsUnique();
         modelBuilder.Entity<SavedMusic>().HasKey(s => s.SavedMusicId);
         modelBuilder.Entity<SavedMusic>().HasIndex(s => s.AppUserId);
+        modelBuilder.Entity<SavedMusic>().HasIndex(s => s.ShareGroup);
         
         // Index AudioHash on Piece for fast lookups and dedup
         modelBuilder.Entity<Piece>()

@@ -27,7 +27,7 @@ var pigPlayer = {
             this.audio.addEventListener(ev, () => this.updatePositionState());
         });
         this.audio.addEventListener('error', () => this.handleAudioError());
-        this.audio.addEventListener('playing', () => { this._audioRetries = 0; });
+        this.audio.addEventListener('playing', () => { this._audioRetries = 0; this.flushProblems(); });
         this.loadFilters();
         this.setupMediaSession();
 
@@ -268,6 +268,8 @@ var pigPlayer = {
     playSong(song) {
         this._currentSong = song;
         this._audioRetries = 0;
+        clearTimeout(this._retryTimer);
+        if (this._onlineRetry) { window.removeEventListener('online', this._onlineRetry); this._onlineRetry = null; }
         var editBtn = document.getElementById('homeEditBtn');
         if (editBtn) editBtn.style.display = 'inline-block';
         clearTimeout(this._artPollTimer);
@@ -450,6 +452,7 @@ var pigPlayer = {
     // ── Progress / UI ────────────────────────────────────────────────
     updateProgress() {
         if (!this.audio.duration || this._seeking) return;
+        if (this._currentSong) this._lastPos = { id: this._currentSong.pieceId, t: this.audio.currentTime };
         const pct = (this.audio.currentTime / this.audio.duration) * 100;
         var seekBar = document.getElementById('homeSeekBar');
         var elapsed = document.getElementById('homeTimeElapsed');
@@ -625,6 +628,40 @@ var pigPlayer = {
     },
 
     // ── Song Edit ────────────────────────────────────────────────────
+    // ── Problem reports (logged on the server as PROBLEM lines) ──────
+    _reportKey: 'pigProblemReports',
+    reportProblem(report) {
+        report.at = new Date().toISOString();
+        report.online = navigator.onLine;
+        var queue = [];
+        try { queue = JSON.parse(localStorage.getItem(this._reportKey) || '[]'); } catch (e) { }
+        queue.push(report);
+        queue = queue.slice(-20); // keep it small
+        try { localStorage.setItem(this._reportKey, JSON.stringify(queue)); } catch (e) { }
+        this.flushProblems();
+    },
+    /// Send saved reports; ones that can't be sent wait for the next try (next error or next song).
+    async flushProblems() {
+        var queue;
+        try { queue = JSON.parse(localStorage.getItem(this._reportKey) || '[]'); } catch (e) { return; }
+        if (!queue.length || this._flushing) return;
+        this._flushing = true;
+        try {
+            var r = await fetch('/Player/ClientError', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(queue),
+                redirect: 'manual'
+            });
+            if (r.ok) {
+                // Drop only what was sent; new reports may have arrived meanwhile
+                var now = [];
+                try { now = JSON.parse(localStorage.getItem(this._reportKey) || '[]'); } catch (e) { }
+                localStorage.setItem(this._reportKey, JSON.stringify(now.slice(queue.length)));
+            }
+        } catch (e) { /* offline: keep them */ }
+        finally { this._flushing = false; }
+    },
     async handleAudioError() {
         var err = this.audio.error;
         var song = this._currentSong;
@@ -640,6 +677,11 @@ var pigPlayer = {
         } catch (e) { /* network down: status stays 0, retry below */ }
         if (this._currentSong !== song) return;
         var el = document.getElementById('homeTitle');
+        this.reportProblem({
+            kind: loggedOut ? 'logged-out' : 'audio',
+            pieceId: song.pieceId, code: err.code, checkStatus: status,
+            message: (names[err.code] || '') + (err.message ? ': ' + err.message : '') + ' retry=' + (this._audioRetries || 0)
+        });
         if (loggedOut) {
             if (el) el.textContent = 'Session expired - please log in again';
             return;
@@ -648,12 +690,24 @@ var pigPlayer = {
             if (el) el.textContent = 'Error loading audio: song has no audio data';
             return;
         }
-        // Network or transient errors: retry from where we were, up to 2 times
+        // Network or transient errors: retry from where we were.
+        // status 0 = the device could not reach PIG at all (offline, network switch, phone waking up):
+        // keep trying for about a minute, and right away when the device says it is back online.
+        var unreachable = status === 0;
+        var delays = unreachable ? [2, 4, 8, 15, 30] : [1, 2];
         this._audioRetries = (this._audioRetries || 0) + 1;
-        if (this._audioRetries <= 2) {
-            var at = this.audio.currentTime || 0;
-            if (el) el.textContent = 'Reconnecting...';
-            setTimeout(() => {
+        if (this._audioRetries <= delays.length) {
+            var at = Math.max(this.audio.currentTime || 0, (this._lastPos && this._lastPos.id === song.pieceId) ? this._lastPos.t : 0);
+            var wait = delays[this._audioRetries - 1];
+            if (el) el.textContent = unreachable
+                ? "Can't reach PIG - retrying in " + wait + 's (' + this._audioRetries + ' of ' + delays.length + ')...'
+                : 'Reconnecting...';
+            clearTimeout(this._retryTimer);
+            if (this._onlineRetry) window.removeEventListener('online', this._onlineRetry);
+            var retry = () => {
+                clearTimeout(this._retryTimer);
+                window.removeEventListener('online', this._onlineRetry);
+                this._onlineRetry = null;
                 if (this._currentSong !== song) return;
                 if (!this._isSamsungTv) this.audio.src = '/Player/Stream?id=' + song.pieceId + '&retry=' + this._audioRetries;
                 this.audio.addEventListener('loadedmetadata', () => {
@@ -663,10 +717,14 @@ var pigPlayer = {
                 }, { once: true });
                 if (this._isSamsungTv) this.setTvStreamSrc(song, '&retry=' + this._audioRetries);
                 else this.audio.load();
-            }, 1000 * this._audioRetries);
+            };
+            this._retryTimer = setTimeout(retry, 1000 * wait);
+            if (unreachable) { this._onlineRetry = retry; window.addEventListener('online', retry); }
             return;
         }
-        if (el) el.textContent = 'Error loading audio (' + (names[err.code] || 'code ' + err.code) + ', server ' + status + ')';
+        if (el) el.textContent = unreachable
+            ? "Can't reach PIG. Check your connection, then press Play."
+            : 'Error loading audio (' + (names[err.code] || 'code ' + err.code) + ', server ' + status + ')';
     },
     async loadAlbumArt(pieceId, poll) {
         var artImg = document.getElementById('homeAlbumArt');

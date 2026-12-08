@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -54,15 +52,22 @@ public class AccountController : Controller
             ViewBag.Error = "Passwords do not match.";
             return View();
         }
+        var problem = PasswordService.Validate(password);
+        if (problem != null)
+        {
+            ViewBag.Error = problem;
+            return View();
+        }
 
         var admin = new AppUser
         {
             Username = username.Trim(),
-            PasswordHash = HashPassword(password),
+            PasswordHash = PasswordService.Hash(password),
             DisplayName = username.Trim(),
             Role = "Admin",
             IsApproved = true,
-            IsActive = true
+            IsActive = true,
+            SecurityStamp = PasswordService.NewStamp()
         };
 
         _context.AppUser.Add(admin);
@@ -74,7 +79,8 @@ public class AccountController : Controller
             new(ClaimTypes.Name, admin.Username),
             new(ClaimTypes.Role, admin.Role),
             new("DisplayName", admin.DisplayName ?? admin.Username),
-            new("UserId", admin.AppUserId.ToString())
+            new("UserId", admin.AppUserId.ToString()),
+            new("Stamp", admin.SecurityStamp!)
         };
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
@@ -95,7 +101,7 @@ public class AccountController : Controller
         }
 
         var user = await _context.AppUser.FirstOrDefaultAsync(u => u.Username == username.Trim());
-        if (user == null || !VerifyPassword(password, user.PasswordHash))
+        if (user == null || !PasswordService.Verify(password, user.PasswordHash, out var needsRehash))
         {
             ViewBag.Error = "Invalid username or password.";
             return View();
@@ -114,6 +120,8 @@ public class AccountController : Controller
         }
 
         user.LastLogin = DateTime.Now;
+        if (needsRehash) user.PasswordHash = PasswordService.Hash(password);
+        user.SecurityStamp ??= PasswordService.NewStamp();
         await _context.SaveChangesAsync();
 
         var claims = new List<Claim>
@@ -121,7 +129,8 @@ public class AccountController : Controller
             new(ClaimTypes.Name, user.Username),
             new(ClaimTypes.Role, user.Role),
             new("DisplayName", user.DisplayName ?? user.Username),
-            new("UserId", user.AppUserId.ToString())
+            new("UserId", user.AppUserId.ToString()),
+            new("Stamp", user.SecurityStamp)
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -129,7 +138,8 @@ public class AccountController : Controller
             new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = true, ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30) });
 
-        return Redirect(returnUrl ?? "/");
+        // Only redirect within this site (stops ?returnUrl=https://evil.example)
+        return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : "/");
     }
 
     [AllowAnonymous]
@@ -144,6 +154,12 @@ public class AccountController : Controller
             ViewBag.Error = "Username and password required.";
             return View();
         }
+        var problem = PasswordService.Validate(password);
+        if (problem != null)
+        {
+            ViewBag.Error = problem;
+            return View();
+        }
 
         var exists = await _context.AppUser.AnyAsync(u => u.Username == username.Trim());
         if (exists)
@@ -155,7 +171,7 @@ public class AccountController : Controller
         var user = new AppUser
         {
             Username = username.Trim(),
-            PasswordHash = HashPassword(password),
+            PasswordHash = PasswordService.Hash(password),
             DisplayName = displayName?.Trim(),
             Role = "User",
             IsApproved = false,
@@ -177,47 +193,5 @@ public class AccountController : Controller
 
     // Admin panel for user management
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Users()
-    {
-        var users = await _context.AppUser.OrderBy(u => u.Username).ToListAsync();
-        return View(users);
-    }
-
-    [Authorize(Roles = "Admin")]
-    [HttpPost]
-    public async Task<IActionResult> ApproveUser(int id)
-    {
-        var user = await _context.AppUser.FindAsync(id);
-        if (user != null) { user.IsApproved = true; await _context.SaveChangesAsync(); }
-        return RedirectToAction("Users");
-    }
-
-    [Authorize(Roles = "Admin")]
-    [HttpPost]
-    public async Task<IActionResult> RejectUser(int id)
-    {
-        var user = await _context.AppUser.FindAsync(id);
-        if (user != null) { _context.AppUser.Remove(user); await _context.SaveChangesAsync(); }
-        return RedirectToAction("Users");
-    }
-
-    [Authorize(Roles = "Admin")]
-    [HttpPost]
-    public async Task<IActionResult> ToggleActive(int id)
-    {
-        var user = await _context.AppUser.FindAsync(id);
-        if (user != null) { user.IsActive = !user.IsActive; await _context.SaveChangesAsync(); }
-        return RedirectToAction("Users");
-    }
-
-    private static string HashPassword(string password)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(password));
-        return Convert.ToHexStringLower(bytes);
-    }
-
-    private static bool VerifyPassword(string password, string hash)
-    {
-        return HashPassword(password) == hash;
-    }
+    public IActionResult Users() => View(); // rows load from /UserAdmin/List
 }

@@ -7,3 +7,9 @@ services:
       - ./PIGv4-data:/data
       - ./keys:/root/.aspnet/DataProtection-Keys
     restart: unless-stopped
+    # Cap container logs: 3 files x 10 MB
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

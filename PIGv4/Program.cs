@@ -25,7 +25,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LogoutPath = "/Account/Logout";
         options.ExpireTimeSpan = TimeSpan.FromDays(30);
         options.SlidingExpiration = true;
+        // Sign out users an admin has deactivated, deleted, or whose password or role changed
+        options.Events.OnValidatePrincipal = UserSessionValidator.ValidateAsync;
     });
+builder.Services.AddMemoryCache();
 
 var app = builder.Build();
 
@@ -79,9 +82,20 @@ using (var scope = app.Services.CreateScope())
         "CREATE TABLE IF NOT EXISTS ApiToken (ApiTokenId INTEGER PRIMARY KEY AUTOINCREMENT, AppUserId INTEGER NOT NULL, Token TEXT NOT NULL, DeviceName TEXT, Created TEXT NOT NULL DEFAULT (datetime('now')), LastUsed TEXT, IsActive INTEGER NOT NULL DEFAULT 1);",
         "CREATE UNIQUE INDEX IF NOT EXISTS IX_ApiToken_Token ON ApiToken(Token);",
         // Album art the user rejected with the trash button (never offered again for that song)
+        // Session stamp for signing users out after admin changes
+        "ALTER TABLE AppUser ADD COLUMN SecurityStamp TEXT;",
         // Saved Music: named snapshots of a user's home page selections
         "CREATE TABLE IF NOT EXISTS SavedMusic (SavedMusicId INTEGER PRIMARY KEY AUTOINCREMENT, AppUserId INTEGER NOT NULL, Name TEXT NOT NULL, Selections TEXT NOT NULL, Created TEXT NOT NULL);",
         "CREATE INDEX IF NOT EXISTS IX_SavedMusic_AppUserId ON SavedMusic(AppUserId);",
+        // Saved Music sharing (lineage of an original and its copies)
+        "ALTER TABLE SavedMusic ADD COLUMN IsShared INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE SavedMusic ADD COLUMN SharedAt TEXT;",
+        "ALTER TABLE SavedMusic ADD COLUMN ShareGroup TEXT;",
+        "ALTER TABLE SavedMusic ADD COLUMN IsShareParent INTEGER NOT NULL DEFAULT 0;",
+        "ALTER TABLE SavedMusic ADD COLUMN OwnerName TEXT;",
+        "ALTER TABLE SavedMusic ADD COLUMN OriginalName TEXT;",
+        "ALTER TABLE SavedMusic ADD COLUMN OriginalSelections TEXT;",
+        "CREATE INDEX IF NOT EXISTS IX_SavedMusic_ShareGroup ON SavedMusic(ShareGroup);",
         "CREATE TABLE IF NOT EXISTS AlbumArtRejected (PieceId INTEGER NOT NULL, Url TEXT NOT NULL, Rejected TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (PieceId, Url));"
     };
     foreach (var sql in indexes)
@@ -102,9 +116,22 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+// The service worker script must never be served stale (browser or Cloudflare cache)
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.Equals("/sw.js", StringComparison.OrdinalIgnoreCase))
+        ctx.Response.OnStarting(() =>
+        {
+            ctx.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+            return Task.CompletedTask;
+        });
+    await next();
+});
 app.UseRouting();
 
 app.UseAuthentication();
+// Log failed player / Saved Music / admin requests (see Models/ProblemLog.cs)
+app.Use(ProblemLog.Middleware);
 app.UseMiddleware<PIGv4.Models.ApiTokenAuthMiddleware>();
 app.UseAuthorization();
 
