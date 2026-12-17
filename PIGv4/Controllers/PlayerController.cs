@@ -251,7 +251,7 @@ public class PlayerController : Controller
             ProblemLog.Write($"client {ProblemLog.Clean(r.Kind, 20)} id={r.PieceId}{song} code={r.Code} " +
                 $"check={r.CheckStatus} online={r.Online} user={ProblemLog.User(HttpContext)} " +
                 $"device={ProblemLog.ShortAgent(Request.Headers.UserAgent)} at={ProblemLog.Clean(r.At, 30)} " +
-                $"msg={ProblemLog.Clean(r.Message, 150)}");
+                $"msg={ProblemLog.Clean(r.Message, 400)}");
         }
         return Ok();
     }

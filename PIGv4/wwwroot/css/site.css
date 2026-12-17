@@ -347,3 +347,46 @@ body {
 .saved-music-menu sml-reactive-button.smlRB {
     justify-content: flex-start;
 }
+
+/* ── Autoplay on Bluetooth switch (navbar). Left = on, right = off. ── */
+.pig-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: none;
+    border: 0;
+    padding: 0.25rem 0.5rem;
+    color: #FF69B4;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.pig-switch:focus-visible {
+    outline: 3px solid #FFC0CB;
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+}
+.pig-switch-track {
+    position: relative;
+    display: inline-block;
+    width: 2.6rem;
+    height: 1.4rem;
+    border-radius: 1rem;
+    background: #ADB5BD;           /* off */
+    transition: background-color 0.15s;
+}
+.pig-switch-knob {
+    position: absolute;
+    top: 0.15rem;
+    left: calc(100% - 1.25rem);    /* off: knob on the right */
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: #000080;
+    transition: left 0.15s;
+}
+.pig-switch[aria-checked="true"] .pig-switch-track { background: #7CFC00; }
+.pig-switch[aria-checked="true"] .pig-switch-knob { left: 0.15rem; }  /* on: knob on the left */
+@media (prefers-reduced-motion: reduce) {
+    .pig-switch-track, .pig-switch-knob { transition: none; }
+}
